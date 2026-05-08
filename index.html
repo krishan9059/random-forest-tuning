@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Forest Fire Predictor</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:       #0c0f0a;
+    --panel:    #131810;
+    --border:   #2a3322;
+    --green:    #7fff5f;
+    --orange:   #ff7b2f;
+    --red:      #ff3b3b;
+    --text:     #d4e8c2;
+    --muted:    #5a7050;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* animated ember background */
+  body::before {
+    content:'';
+    position:fixed; inset:0;
+    background:
+      radial-gradient(ellipse 80% 50% at 10% 90%, rgba(255,80,0,0.07) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 90% 80%, rgba(255,160,0,0.05) 0%, transparent 60%);
+    pointer-events:none; z-index:0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position:relative; z-index:1;
+    padding: 48px 40px 24px;
+    border-bottom: 1px solid var(--border);
+    display:flex; align-items:center; gap:20px;
+  }
+  .fire-icon { font-size:48px; animation: flicker 1.8s ease-in-out infinite alternate; }
+  @keyframes flicker {
+    0%   { transform: scale(1)   rotate(-2deg); filter: brightness(1); }
+    100% { transform: scale(1.1) rotate(2deg);  filter: brightness(1.3); }
+  }
+  header h1 {
+    font-family:'Bebas Neue', sans-serif;
+    font-size: clamp(32px, 5vw, 56px);
+    letter-spacing: 3px;
+    color: #fff;
+    line-height:1;
+  }
+  header p { color: var(--muted); font-size:14px; margin-top:4px; letter-spacing:1px; text-transform:uppercase; }
+
+  /* ── LAYOUT ── */
+  main {
+    position:relative; z-index:1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 28px;
+  }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+  }
+  .card-title {
+    font-family:'Bebas Neue', sans-serif;
+    font-size:20px; letter-spacing:2px;
+    color: var(--green);
+    margin-bottom: 24px;
+    display:flex; align-items:center; gap:10px;
+  }
+  .card-title span { font-size:20px; }
+
+  /* ── FORM GRID ── */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .field label {
+    display:block;
+    font-size:11px; letter-spacing:1.5px; text-transform:uppercase;
+    color: var(--muted);
+    margin-bottom: 7px;
+  }
+  .field input, .field select {
+    width:100%;
+    background: #0c0f0a;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px 14px;
+    color: var(--text);
+    font-family:'DM Sans', sans-serif;
+    font-size:15px;
+    outline:none;
+    transition: border-color 0.2s;
+  }
+  .field input:focus, .field select:focus {
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(127,255,95,0.08);
+  }
+  .field select option { background: #131810; }
+
+  /* hint text below input */
+  .hint { font-size:10px; color: var(--muted); margin-top:4px; }
+
+  /* ── BUTTON ── */
+  .btn {
+    margin-top:24px; width:100%;
+    background: var(--green);
+    color: #0c0f0a;
+    border:none; border-radius:10px;
+    padding: 15px;
+    font-family:'Bebas Neue', sans-serif;
+    font-size:20px; letter-spacing:3px;
+    cursor:pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .btn:hover  { transform:translateY(-2px); box-shadow:0 8px 24px rgba(127,255,95,0.25); }
+  .btn:active { transform:translateY(0); }
+  .btn:disabled { opacity:0.5; cursor:not-allowed; }
+
+  /* ── RESULT PANEL ── */
+  .result-card { display:flex; flex-direction:column; gap:20px; }
+
+  .result-box {
+    flex:1;
+    background: #0c0f0a;
+    border: 1px solid var(--border);
+    border-radius:12px;
+    padding:24px;
+    text-align:center;
+    transition: border-color 0.4s;
+  }
+  .result-label {
+    font-size:11px; letter-spacing:2px; text-transform:uppercase;
+    color: var(--muted); margin-bottom:12px;
+  }
+  .result-value {
+    font-family:'Bebas Neue', sans-serif;
+    font-size:52px; line-height:1;
+    color:#fff;
+    transition: color 0.4s;
+  }
+  .result-sub { font-size:12px; color:var(--muted); margin-top:8px; }
+
+  /* risk colours */
+  .risk-low    { color: var(--green) !important; border-color: rgba(127,255,95,0.3) !important; }
+  .risk-medium { color: var(--orange) !important; border-color: rgba(255,123,47,0.3) !important; }
+  .risk-high   { color: var(--red) !important;    border-color: rgba(255,59,59,0.3) !important; }
+
+  /* ── FIRE METER ── */
+  .meter-wrap { margin-top:4px; }
+  .meter-track {
+    height:8px; background:#1e2a18; border-radius:99px; overflow:hidden; margin-top:8px;
+  }
+  .meter-fill {
+    height:100%; width:0%; border-radius:99px;
+    background: linear-gradient(90deg, var(--green), var(--orange), var(--red));
+    transition: width 0.8s cubic-bezier(.4,0,.2,1);
+  }
+
+  /* ── STEPS SECTION ── */
+  .steps { grid-column: 1/-1; }
+  .steps-grid { display:grid; grid-template-columns: repeat(4,1fr); gap:14px; margin-top:16px; }
+  .step {
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:12px; padding:18px 16px;
+  }
+  .step-num {
+    font-family:'Bebas Neue', sans-serif;
+    font-size:32px; color:var(--green); opacity:0.4; line-height:1;
+  }
+  .step-title { font-size:13px; font-weight:500; color:#fff; margin:6px 0 4px; }
+  .step-desc  { font-size:12px; color:var(--muted); line-height:1.5; }
+
+  /* ── LOADING SPINNER ── */
+  .spinner {
+    display:none; width:22px; height:22px;
+    border:2px solid rgba(0,0,0,0.2);
+    border-top-color:#0c0f0a;
+    border-radius:50%;
+    animation:spin 0.7s linear infinite;
+    margin:0 auto;
+  }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* placeholder state */
+  .placeholder { color:var(--muted); font-size:14px; margin-top:32px; }
+
+  @media(max-width:760px) {
+    main { grid-template-columns:1fr; }
+    .steps-grid { grid-template-columns:1fr 1fr; }
+    .form-grid  { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="fire-icon">🔥</div>
+  <div>
+    <h1>Forest Fire Predictor</h1>
+    <p>Random Forest · Classification + Regression · R224EIB51</p>
+  </div>
+</header>
+
+<main>
+
+  <!-- LEFT: INPUT FORM -->
+  <div class="card">
+    <div class="card-title"><span>🌡️</span> Weather Input Data</div>
+    <div class="form-grid">
+
+      <div class="field">
+        <label>Temperature (°C)</label>
+        <input type="number" id="temp" placeholder="e.g. 30" step="0.1"/>
+        <div class="hint">Range: 2 – 34</div>
+      </div>
+
+      <div class="field">
+        <label>Humidity — RH (%)</label>
+        <input type="number" id="humidity" placeholder="e.g. 40" min="0" max="100"/>
+        <div class="hint">Relative humidity</div>
+      </div>
+
+      <div class="field">
+        <label>Wind Speed (km/h)</label>
+        <input type="number" id="wind" placeholder="e.g. 5.5" step="0.1"/>
+        <div class="hint">Range: 0.4 – 9.4</div>
+      </div>
+
+      <div class="field">
+        <label>Rainfall (mm)</label>
+        <input type="number" id="rain" placeholder="e.g. 0" step="0.1"/>
+        <div class="hint">0 = no rain</div>
+      </div>
+
+      <div class="field">
+        <label>FFMC Index</label>
+        <input type="number" id="ffmc" placeholder="e.g. 91.0" step="0.1"/>
+        <div class="hint">Fine Fuel Moisture Code</div>
+      </div>
+
+      <div class="field">
+        <label>DMC Index</label>
+        <input type="number" id="dmc" placeholder="e.g. 145" step="0.1"/>
+        <div class="hint">Duff Moisture Code</div>
+      </div>
+
+      <div class="field">
+        <label>DC Index</label>
+        <input type="number" id="dc" placeholder="e.g. 608" step="0.1"/>
+        <div class="hint">Drought Code</div>
+      </div>
+
+      <div class="field">
+        <label>ISI Index</label>
+        <input type="number" id="isi" placeholder="e.g. 10.0" step="0.1"/>
+        <div class="hint">Initial Spread Index</div>
+      </div>
+
+      <div class="field">
+        <label>Month</label>
+        <select id="month">
+          <option value="0">January</option><option value="1">February</option>
+          <option value="2">March</option><option value="3">April</option>
+          <option value="4">May</option><option value="5">June</option>
+          <option value="6">July</option><option value="7" selected>August</option>
+          <option value="8">September</option><option value="9">October</option>
+          <option value="10">November</option><option value="11">December</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Day of Week</label>
+        <select id="day">
+          <option value="0">Monday</option><option value="1">Tuesday</option>
+          <option value="2">Wednesday</option><option value="3">Thursday</option>
+          <option value="4" selected>Friday</option>
+          <option value="5">Saturday</option><option value="6">Sunday</option>
+        </select>
+      </div>
+
+    </div>
+
+    <button class="btn" id="predictBtn" onclick="predict()">
+      <span id="btnText">🔥 PREDICT FIRE RISK</span>
+      <div class="spinner" id="spinner"></div>
+    </button>
+  </div>
+
+  <!-- RIGHT: RESULTS -->
+  <div class="result-card">
+
+    <div class="card" style="flex:1">
+      <div class="card-title"><span>⚠️</span> Risk Level</div>
+      <div class="result-box" id="riskBox">
+        <div class="result-label">Fire Risk Classification</div>
+        <div class="result-value placeholder" id="riskVal">—</div>
+        <div class="result-sub" id="riskSub">Enter values and click predict</div>
+      </div>
+    </div>
+
+    <div class="card" style="flex:1">
+      <div class="card-title"><span>🌲</span> Burn Area</div>
+      <div class="result-box" id="areaBox">
+        <div class="result-label">Predicted Area Burned</div>
+        <div class="result-value" id="areaVal">—</div>
+        <div class="hint meter-wrap">
+          <div class="meter-track"><div class="meter-fill" id="meterFill"></div></div>
+        </div>
+        <div class="result-sub" id="areaSub">Regression model output</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- HOW IT WORKS -->
+  <div class="steps card">
+    <div class="card-title"><span>⚙️</span> How The Model Works</div>
+    <div class="steps-grid">
+      <div class="step">
+        <div class="step-num">01</div>
+        <div class="step-title">Load & Clean Data</div>
+        <div class="step-desc">UCI Forest Fire CSV loaded. Missing values checked. Text columns encoded to numbers.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">02</div>
+        <div class="step-title">Preprocessing</div>
+        <div class="step-desc">StandardScaler applied to all features so no single column dominates the model.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">03</div>
+        <div class="step-title">Classification</div>
+        <div class="step-desc">Random Forest Classifier predicts fire risk as Low, Medium, or High using 100 trees.</div>
+      </div>
+      <div class="step">
+        <div class="step-num">04</div>
+        <div class="step-title">Regression</div>
+        <div class="step-desc">Random Forest Regressor predicts the exact burn area in hectares from weather inputs.</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+async function predict() {
+  const btn     = document.getElementById('predictBtn');
+  const btnText = document.getElementById('btnText');
+  const spinner = document.getElementById('spinner');
+
+  // get values
+  const fields = ['temp','humidity','wind','rain','ffmc','dmc','dc','isi'];
+  for (let f of fields) {
+    if (document.getElementById(f).value === '') {
+      alert('Please fill in all fields!'); return;
+    }
+  }
+
+  // loading state
+  btn.disabled   = true;
+  btnText.style.display = 'none';
+  spinner.style.display = 'block';
+
+  const payload = {
+    temp:     document.getElementById('temp').value,
+    humidity: document.getElementById('humidity').value,
+    wind:     document.getElementById('wind').value,
+    rain:     document.getElementById('rain').value,
+    ffmc:     document.getElementById('ffmc').value,
+    dmc:      document.getElementById('dmc').value,
+    dc:       document.getElementById('dc').value,
+    isi:      document.getElementById('isi').value,
+    month:    document.getElementById('month').value,
+    day:      document.getElementById('day').value,
+  };
+
+  try {
+    const res  = await fetch('/predict', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    showResults(data.risk, data.area);
+  } catch(e) {
+    alert('Prediction failed. Make sure the Flask server is running.');
+  } finally {
+    btn.disabled = false;
+    btnText.style.display = 'block';
+    spinner.style.display = 'none';
+  }
+}
+
+function showResults(risk, area) {
+  // Risk box
+  const riskEl  = document.getElementById('riskVal');
+  const riskBox = document.getElementById('riskBox');
+  const riskSub = document.getElementById('riskSub');
+
+  riskEl.textContent = risk.toUpperCase();
+  riskBox.className  = 'result-box';
+  riskEl.className   = 'result-value';
+
+  const msgs = {
+    Low:    ['risk-low',    '✅ Low chance of fire spreading'],
+    Medium: ['risk-medium', '⚠️ Moderate fire risk detected'],
+    High:   ['risk-high',   '🚨 High fire danger — take action!'],
+  };
+  const [cls, msg] = msgs[risk] || ['', ''];
+  riskBox.classList.add(cls);
+  riskEl.classList.add(cls);
+  riskSub.textContent = msg;
+
+  // Area box
+  const areaEl   = document.getElementById('areaVal');
+  const areaSub  = document.getElementById('areaSub');
+  const meterFill= document.getElementById('meterFill');
+
+  areaEl.textContent = area.toFixed(1) + ' ha';
+  areaSub.textContent= area < 5 ? 'Small burn area' : area < 50 ? 'Moderate burn area' : 'Large burn area!';
+
+  // meter: max reference = 200ha
+  const pct = Math.min((area / 200) * 100, 100);
+  setTimeout(() => { meterFill.style.width = pct + '%'; }, 100);
+}
+
+// Fill example values for demo
+function fillExample() {
+  document.getElementById('temp').value     = 32;
+  document.getElementById('humidity').value = 20;
+  document.getElementById('wind').value     = 5.5;
+  document.getElementById('rain').value     = 0;
+  document.getElementById('ffmc').value     = 91.0;
+  document.getElementById('dmc').value      = 145.4;
+  document.getElementById('dc').value       = 608.2;
+  document.getElementById('isi').value      = 10.0;
+}
+fillExample(); // auto-fill on load
+</script>
+</body>
+</html>
